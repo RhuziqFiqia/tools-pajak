@@ -1,0 +1,46 @@
+{
+  "tools": [
+    {
+      "id": "rename-faktur",
+      "nama": "Rename Faktur Pajak Keluaran Massal",
+      "desc": "Ganti nama banyak PDF faktur pajak keluaran dari Coretax menjadi no invoice dan nama pembeli. Cukup upload PDF dan 1 Excel export.",
+      "url": "https://rhuziqfiqia.github.io/rename-pdf-faktur-keluaran-dari-coretax-jadi-nama-dan-no-invoice/",
+      "status": "tersedia"
+    },
+    {
+      "id": "pencari-line-xml",
+      "nama": "Pencari Line XML",
+      "desc": "Tempel pesan error Coretax berisi nomor line, langsung lompat ke baris XML yang bermasalah beserta baris di sekitarnya.",
+      "url": "https://rhuziqfiqia.github.io/pencari-line-xml-errorinformation-coretax/",
+      "status": "tersedia"
+    },
+    {
+      "id": "converter-xml",
+      "nama": "Converter Excel ke XML",
+      "desc": "Ubah Excel template faktur (sheet Faktur dan DetailFaktur) menjadi XML siap import ke Coretax.",
+      "url": "",
+      "status": "dikembangkan"
+    },
+    {
+      "id": "renamer-bukti-potong",
+      "nama": "PDF Renamer Bukti Potong",
+      "desc": "Ganti nama PDF bukti potong secara massal sesuai data di dalamnya.",
+      "url": "",
+      "status": "segera"
+    },
+    {
+      "id": "pdf-excel-bukti-potong",
+      "nama": "PDF to Excel Bukti Potong",
+      "desc": "Ambil data dari PDF bukti potong ke Excel.",
+      "url": "",
+      "status": "segera"
+    },
+    {
+      "id": "ekualisasi",
+      "nama": "Ekualisasi",
+      "desc": "Alat bantu ekualisasi data pajak dengan pembukuan.",
+      "url": "",
+      "status": "segera"
+    }
+  ]
+}
