@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Converter Excel ke XML, Coretax</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#f5f4f0;--card:#fff;--tx:#1a1a1a;--mu:#6b6a65;--bd:#e2e0d8;--bd2:#c9c7bc;--ac:#2f6b4f;--acx:#fff;--ok:#1f4d3a;--okbg:#e6f0ea;--bad:#b3261e;--badbg:#fbe9e7;--wn:#8a5a00;--wnbg:#fbefd3;color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--tx);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;padding:24px 16px calc(24px + env(safe-area-inset-bottom,0px))}
+main{max-width:860px;margin:0 auto;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:24px}
+h1{font-size:18px;font-weight:600;margin:0 0 4px}
+.by{font-size:12px;color:var(--ac);font-weight:500;margin:0 0 8px}
+.sub{font-size:13px;color:var(--mu);margin:0 0 18px}
+#drop{border:1.5px dashed var(--bd2);background:var(--bg);border-radius:8px;padding:26px 16px;text-align:center;cursor:pointer}
+#drop.over,#drop:hover,#drop:focus-visible{border-color:var(--ac);outline:none;background:#eef4f0}
+#drop b{display:block;font-size:14px}
+#drop span{font-size:12px;color:var(--mu)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+.chip{background:var(--bg);border:1px solid var(--bd);border-radius:999px;padding:3px 12px;font-size:12px}
+.chip.ok{background:var(--okbg);border-color:transparent;color:var(--ok)}
+.chip.bad{background:var(--badbg);border-color:transparent;color:var(--bad)}
+.chip.wn{background:var(--wnbg);border-color:transparent;color:var(--wn)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+button{font:inherit;font-size:13px;border-radius:8px;border:1px solid var(--bd2);background:var(--card);color:var(--tx);padding:8px 14px;cursor:pointer}
+button:hover{background:#f0efe9}
+button.pri{background:var(--ac);color:var(--acx);border-color:var(--ac);font-weight:500}
+button.pri:hover{background:#255a41}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.msg{font-size:13px;margin:0 0 12px;padding:10px 12px;border-radius:8px}
+.msg.ok{background:var(--okbg);color:var(--ok)}
+.msg.bad{background:var(--badbg);color:var(--bad)}
+.wrap{overflow-x:auto;border:1px solid var(--bd);border-radius:8px}
+table{border-collapse:collapse;width:100%;min-width:620px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--bd);vertical-align:top;font-size:12.5px}
+th{font-weight:600;color:var(--mu);background:var(--bg)}
+tr:last-child td{border-bottom:0}
+td.e{color:var(--bad);font-weight:600;white-space:nowrap}
+td.w{color:var(--wn);font-weight:600;white-space:nowrap}
+details{margin-top:14px;font-size:13px}
+pre{background:var(--bg);border-radius:8px;padding:10px;overflow-x:auto;font-size:12px;line-height:1.5;margin:8px 0 0}
+.note{font-size:12px;color:#999790;margin:14px 0 0}
+input[type=file]{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>Converter Excel ke XML, Coretax</h1>
+<p class="by">by Chlorabyte &middot; #WargaBantuWarga</p>
+<p class="sub">Ubah Excel Faktur Pajak Keluaran (template DJP, sheet Faktur dan DetailFaktur) menjadi XML siap import ke Coretax. Sebelum XML dibuat, isi Excel dicek dulu. Masalah yang wajib diperbaiki disebut lengkap dengan baris dan kolomnya. Semua proses di browser sendiri, file tidak dikirim ke mana-mana.</p>
+
+<div id="drop" tabindex="0" role="button" aria-label="Pilih atau tarik file Excel ke sini">
+<b>Tarik file Excel ke sini, atau klik untuk memilih</b>
+<span>File .xlsx dengan sheet Faktur dan DetailFaktur</span>
+</div>
+<input id="inp" type="file" accept=".xlsx,.xlsm,.xls">
+
+<div class="chips" id="chips"></div>
+<div class="bar">
+<button class="pri" id="dl" disabled>Download XML</button>
+<button id="reset" disabled>Kosongkan</button>
+</div>
+<div id="out"></div>
+<details id="pv" hidden><summary>Pratinjau XML (40 baris pertama)</summary><pre id="pvt"></pre></details>
+<p class="note">Seperti converter DJP, angka dibulatkan maksimal 2 desimal (contoh 94504.5045 menjadi 94504.5). Tanggal diubah ke format yyyy-MM-dd. Kode Barang Jasa yang kosong dibiarkan kosong. Format XML mengikuti hasil converter DJP.</p>
+</main>
+
+<!-- Penghitung kunjungan anonim (GoatCounter, akun chlorabyte): hanya mencatat jumlah kunjungan halaman dan klik tombol Download XML. Tidak memakai cookie, dan isi file Excel/XML tidak pernah dikirim. -->
+<script data-goatcounter="https://chlorabyte.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+<script>
+/* ---------- definisi kolom: [nama header, kunci] ---------- */
+var FK = [['Baris','baris'],['Tanggal Faktur','tgl'],['Jenis Faktur','jenis'],['Kode Transaksi','trx'],['Keterangan Tambahan','addinfo'],['Dokumen Pendukung','customdoc'],['Period Dok Pendukung','period'],['Referensi','ref'],['Cap Fasilitas','cap'],['ID TKU Penjual','tkuj'],['NPWP/NIK Pembeli','btin'],['Jenis ID Pembeli','bdoc'],['Negara Pembeli','bcountry'],['Nomor Dokumen Pembeli','bdocno'],['Nama Pembeli','bname'],['Alamat Pembeli','baddr'],['Email Pembeli','bemail'],['ID TKU Pembeli','btku']];
+var DK = [['Baris','baris'],['Barang/Jasa','opt'],['Kode Barang Jasa','code'],['Nama Barang/Jasa','name'],['Nama Satuan Ukur','unit'],['Harga Satuan','price'],['Jumlah Barang Jasa','qty'],['Total Diskon','disc'],['DPP','dpp'],['DPP Nilai Lain','dppl'],['Tarif PPN','vrate'],['PPN','vat'],['Tarif PPnBM','srate'],['PPnBM','stlg']];
+var OPTIONAL_HDR = {period: 1}; /* template lama tidak punya kolom ini */
+var NUMS = ['price','qty','disc','dpp','dppl','vrate','vat','srate','stlg'];
+var NUMLABEL = {price:'Harga Satuan',qty:'Jumlah Barang Jasa',disc:'Total Diskon',dpp:'DPP',dppl:'DPP Nilai Lain',vrate:'Tarif PPN',vat:'PPN',srate:'Tarif PPnBM',stlg:'PPnBM'};
+var norm = function (s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toLowerCase(); };
+
+function readCell(ws, r, c) {
+  var x = ws[XLSX.utils.encode_cell({r: r, c: c})];
+  if (!x || x.v === undefined || x.v === null) return {e: true, s: ''};
+  var o = {e: false, t: x.t};
+  if (x.t === 'n') { o.isNum = true; o.num = x.v; o.isDate = !!(x.z && XLSX.SSF.is_date(x.z)); o.s = o.isDate ? '' : String(x.v); }
+  else o.s = String(x.v).trim();
+  if (x.t === 'e') o.err = true;
+  if (o.s === '' && !o.isDate) o.e = true;
+  return o;
+}
+function readTable(ws, defs, issues, sheetName) {
+  var ref = ws['!ref']; if (!ref) { issues.push({l:'e', sh:sheetName, row:'-', col:'-', m:'Sheet kosong.'}); return null; }
+  var rg = XLSX.utils.decode_range(ref), hr = -1, r, c;
+  for (r = 0; r <= Math.min(rg.e.r, 15); r++) if (norm(readCell(ws, r, 0).s) === 'baris') { hr = r; break; }
+  if (hr < 0) { issues.push({l:'e', sh:sheetName, row:'-', col:'Baris', m:'Header kolom "Baris" tidak ditemukan di kolom A. Pastikan memakai template DJP.'}); return null; }
+  var idx = {};
+  for (c = rg.s.c; c <= rg.e.c; c++) { var h = norm(readCell(ws, hr, c).s); if (h && idx[h] === undefined) idx[h] = c; }
+  var col = {}, ok = true;
+  defs.forEach(function (d) {
+    var ci = idx[norm(d[0])];
+    if (ci === undefined) { if (!OPTIONAL_HDR[d[1]]) { ok = false; issues.push({l:'e', sh:sheetName, row:hr + 1, col:d[0], m:'Kolom "' + d[0] + '" tidak ditemukan di header.'}); } }
+    else col[d[1]] = ci;
+  });
+  if (!ok) return null;
+  var rows = [];
+  for (r = hr + 1; r <= rg.e.r; r++) {
+    if (norm(readCell(ws, r, 0).s) === 'end') break;
+    var v = {}, any = false;
+    for (var k in col) { v[k] = readCell(ws, r, col[k]); if (!v[k].e) any = true; }
+    if (any) rows.push({row: r + 1, v: v});
+  }
+  return rows;
+}
+function findSheet(wb, name) {
+  for (var i = 0; i < wb.SheetNames.length; i++) if (norm(wb.SheetNames[i]) === norm(name)) return wb.Sheets[wb.SheetNames[i]];
+  return null;
+}
+function toDate(o) {
+  var y, m, d, mt;
+  if (o.isDate) { var dt = new Date(Date.UTC(1899, 11, 30) + Math.floor(o.num) * 86400000); y = dt.getUTCFullYear(); m = dt.getUTCMonth() + 1; d = dt.getUTCDate(); }
+  else if (o.isNum) return null;
+  else if ((mt = /^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/.exec(o.s))) { d = +mt[1]; m = +mt[2]; y = +mt[3]; }
+  else if ((mt = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ].*)?$/.exec(o.s))) { y = +mt[1]; m = +mt[2]; d = +mt[3]; }
+  else return null;
+  var t = new Date(Date.UTC(y, m - 1, d));
+  if (t.getUTCFullYear() !== y || t.getUTCMonth() !== m - 1 || t.getUTCDate() !== d) return null;
+  return y + '-' + (m < 10 ? '0' : '') + m + '-' + (d < 10 ? '0' : '') + d;
+}
+var pad2 = function (n) { return (n < 10 ? '0' : '') + n; };
+/* Pembulatan ke 2 desimal seperti converter DJP (setengah ke atas), nol di belakang koma dibuang */
+function rnd2(s) {
+  var neg = s.charAt(0) === '-'; if (neg) s = s.slice(1);
+  var r = Math.round(Number(s + 'e2')); if (!isFinite(r) || r === 0) return '0';
+  return (neg ? '-' : '') + String(Number(r + 'e-2'));
+}
+
+/* ---------- konversi + validasi ---------- */
+function run(buf) {
+  var issues = [], res = {issues: issues, xml: null, nf: 0, ni: 0};
+  var E = function (sh, row, col, m) { issues.push({l:'e', sh:sh, row:row, col:col, m:m}); };
+  var Wn = function (sh, row, col, m) { issues.push({l:'w', sh:sh, row:row, col:col, m:m}); };
+  var wb;
+  try { wb = XLSX.read(buf, {type: 'array', cellNF: true}); } catch (e) { E('-', '-', '-', 'File tidak bisa dibaca sebagai Excel.'); return res; }
+  var wf = findSheet(wb, 'Faktur'), wd = findSheet(wb, 'DetailFaktur');
+  if (!wf) E('-', '-', '-', 'Sheet "Faktur" tidak ditemukan.');
+  if (!wd) E('-', '-', '-', 'Sheet "DetailFaktur" tidak ditemukan.');
+  if (!wf || !wd) return res;
+  /* NPWP penjual */
+  var tin = '';
+  for (var c = 1; c <= 8; c++) { var o = readCell(wf, 0, c); if (!o.e) { if (o.isNum) E('Faktur', 1, 'NPWP Penjual', 'NPWP penjual tersimpan sebagai angka. Ubah format sel menjadi Teks.'); else tin = o.s; break; } }
+  if (norm(readCell(wf, 0, 0).s) !== 'npwp penjual') E('Faktur', 1, 'NPWP Penjual', 'Sel A1 harus bertuliskan "NPWP Penjual" dan NPWP-nya di sebelahnya (C1).');
+  else if (!/^\d{16}$/.test(tin)) E('Faktur', 1, 'NPWP Penjual', 'NPWP penjual harus 16 digit angka.');
+  var F = readTable(wf, FK, issues, 'Faktur'), D = readTable(wd, DK, issues, 'DetailFaktur');
+  if (!F || !D) return res;
+  if (!F.length) E('Faktur', '-', '-', 'Tidak ada data faktur.');
+  /* ---- faktur ---- */
+  var fk = {}, seq = 0;
+  var txt = function (sh, row, key, label, o, req) { /* teks wajib/opsional */
+    if (o.e) { if (req) E(sh, row, label, 'Wajib diisi.'); return ''; }
+    if (o.err) { E(sh, row, label, 'Berisi nilai error Excel.'); return ''; }
+    if (o.isNum) { E(sh, row, label, 'Tersimpan sebagai angka. Ubah format sel menjadi Teks supaya angka 0 di depan dan digitnya tidak berubah.'); return ''; }
+    return o.s;
+  };
+  F.forEach(function (it) {
+    var v = it.v, row = it.row, f = {row: row}, S = 'Faktur';
+    var b = v.baris; seq++;
+    if (b.e || b.err || !/^\d+$/.test(String(b.isNum ? b.num : b.s))) E(S, row, 'Baris', 'Harus berupa angka bulat, urut dari 1.');
+    else { f.baris = String(parseInt(b.isNum ? b.num : b.s, 10)); if (fk[f.baris]) E(S, row, 'Baris', 'Nomor Baris ' + f.baris + ' dobel (sudah dipakai di baris Excel ' + fk[f.baris].row + ').'); else fk[f.baris] = f; if (+f.baris !== seq) Wn(S, row, 'Baris', 'Nomor Baris tidak urut dari 1 (diharapkan ' + seq + ').'); }
+    var dtv = v.tgl;
+    if (dtv.e) E(S, row, 'Tanggal Faktur', 'Wajib diisi.');
+    else { f.tgl = toDate(dtv); if (!f.tgl) E(S, row, 'Tanggal Faktur', 'Tanggal tidak dikenali. Pakai tanggal Excel atau teks dd/MM/yyyy (contoh 07/12/2026).'); }
+    f.jenis = txt(S, row, 'jenis', 'Jenis Faktur', v.jenis, true);
+    if (f.jenis && f.jenis !== 'Normal') Wn(S, row, 'Jenis Faktur', 'Biasanya diisi "Normal".');
+    var tx = v.trx;
+    if (!tx.e && tx.isNum) { f.trx = pad2(tx.num); Wn(S, row, 'Kode Transaksi', 'Tersimpan sebagai angka, otomatis dijadikan "' + f.trx + '". Sebaiknya ubah format sel menjadi Teks.'); }
+    else f.trx = txt(S, row, 'trx', 'Kode Transaksi', tx, true);
+    if (f.trx && !/^(0[1-9]|10)$/.test(f.trx)) E(S, row, 'Kode Transaksi', 'Kode transaksi harus 01 sampai 10.');
+    f.addinfo = txt(S, row, 'addinfo', 'Keterangan Tambahan', v.addinfo, false);
+    f.customdoc = txt(S, row, 'customdoc', 'Dokumen Pendukung', v.customdoc, false);
+    f.period = v.period ? txt(S, row, 'period', 'Period Dok Pendukung', v.period, false) : '';
+    if (f.period && !/^\d{6}$/.test(f.period)) Wn(S, row, 'Period Dok Pendukung', 'Biasanya bulan+tahun 6 digit, contoh 012025.');
+    f.ref = txt(S, row, 'ref', 'Referensi', v.ref, false);
+    f.cap = txt(S, row, 'cap', 'Cap Fasilitas', v.cap, false);
+    if (f.trx === '07' || f.trx === '08') {
+      if (!f.addinfo) E(S, row, 'Keterangan Tambahan', 'Wajib diisi untuk Kode Transaksi 07 atau 08.');
+      if (!f.cap) E(S, row, 'Cap Fasilitas', 'Wajib diisi untuk Kode Transaksi 07 atau 08.');
+    }
+    f.tkuj = txt(S, row, 'tkuj', 'ID TKU Penjual', v.tkuj, true);
+    if (f.tkuj && !/^\d{22}$/.test(f.tkuj)) E(S, row, 'ID TKU Penjual', 'Harus 22 digit angka.');
+    else if (f.tkuj && tin && f.tkuj.slice(0, 16) !== tin) Wn(S, row, 'ID TKU Penjual', 'Biasanya diawali NPWP penjual (' + tin + ').');
+    f.bdoc = txt(S, row, 'bdoc', 'Jenis ID Pembeli', v.bdoc, true);
+    if (f.bdoc && ['TIN', 'National ID', 'Passport', 'Other ID'].indexOf(f.bdoc) < 0) E(S, row, 'Jenis ID Pembeli', 'Pilihannya: TIN, National ID, Passport, atau Other ID (huruf besar kecil harus sama).');
+    f.btin = txt(S, row, 'btin', 'NPWP/NIK Pembeli', v.btin, true);
+    if (f.btin) {
+      if (f.bdoc === 'TIN' && !/^\d{16}$/.test(f.btin)) E(S, row, 'NPWP/NIK Pembeli', 'Untuk Jenis ID TIN harus 16 digit angka.');
+      else if (f.bdoc && f.bdoc !== 'TIN' && f.btin !== '0000000000000000') E(S, row, 'NPWP/NIK Pembeli', 'Jika Jenis ID bukan TIN, isi dengan 0000000000000000.');
+    }
+    f.bcountry = txt(S, row, 'bcountry', 'Negara Pembeli', v.bcountry, true);
+    if (f.bcountry && !/^[A-Z]{3}$/.test(f.bcountry)) E(S, row, 'Negara Pembeli', 'Kode negara 3 huruf besar, contoh IDN.');
+    f.bdocno = txt(S, row, 'bdocno', 'Nomor Dokumen Pembeli', v.bdocno, true);
+    if (f.bdocno && f.bdoc === 'TIN' && f.bdocno !== '-') E(S, row, 'Nomor Dokumen Pembeli', 'Jika Jenis ID adalah TIN, isi dengan tanda -.');
+    f.bname = txt(S, row, 'bname', 'Nama Pembeli', v.bname, f.bdoc !== 'TIN');
+    f.baddr = txt(S, row, 'baddr', 'Alamat Pembeli', v.baddr, f.bdoc !== 'TIN');
+    if (f.bdoc === 'TIN') { if (!f.bname) Wn(S, row, 'Nama Pembeli', 'Kosong. Untuk TIN, Coretax mengisi dari data NPWP, tapi sebaiknya tetap diisi.'); if (!f.baddr) Wn(S, row, 'Alamat Pembeli', 'Kosong. Untuk TIN, Coretax mengisi dari data NPWP, tapi sebaiknya tetap diisi.'); }
+    f.bemail = txt(S, row, 'bemail', 'Email Pembeli', v.bemail, false);
+    f.btku = txt(S, row, 'btku', 'ID TKU Pembeli', v.btku, true);
+    if (f.btku) {
+      if (f.bdoc === 'TIN') { if (!/^\d{22}$/.test(f.btku)) E(S, row, 'ID TKU Pembeli', 'Untuk TIN harus 22 digit angka.'); else if (f.btin && f.btku.slice(0, 16) !== f.btin) Wn(S, row, 'ID TKU Pembeli', 'Biasanya diawali NPWP pembeli.'); }
+      else if (f.bdoc && f.btku !== '000000') E(S, row, 'ID TKU Pembeli', 'Jika Jenis ID bukan TIN, isi dengan 000000.');
+    }
+    f.items = [];
+    it.f = f;
+  });
+  /* ---- detail ---- */
+  var S2 = 'DetailFaktur', ni = 0;
+  D.forEach(function (it) {
+    var v = it.v, row = it.row, d = {row: row}; ni++;
+    var b = v.baris, key = null;
+    if (b.e || b.err || !/^\d+$/.test(String(b.isNum ? b.num : b.s))) E(S2, row, 'Baris', 'Harus berupa angka bulat sesuai kolom Baris di sheet Faktur.');
+    else { key = String(parseInt(b.isNum ? b.num : b.s, 10)); if (!fk[key]) E(S2, row, 'Baris', 'Baris ' + key + ' tidak ada di sheet Faktur.'); }
+    d.opt = txt(S2, row, 'opt', 'Barang/Jasa', v.opt, true);
+    if (d.opt && d.opt !== 'A' && d.opt !== 'B') E(S2, row, 'Barang/Jasa', 'Isi A (Barang) atau B (Jasa).');
+    var cd = v.code;
+    if (!cd.e && cd.isNum) { d.code = ('000000' + cd.num).slice(-6); Wn(S2, row, 'Kode Barang Jasa', 'Tersimpan sebagai angka, otomatis dijadikan "' + d.code + '". Sebaiknya ubah format sel menjadi Teks.'); }
+    else d.code = txt(S2, row, 'code', 'Kode Barang Jasa', cd, false);
+    if (!d.code) { Wn(S2, row, 'Kode Barang Jasa', 'Kosong, dibiarkan kosong di XML. Barang tanpa kode biasanya memakai 000000.'); issues[issues.length - 1].g = 'kode-kosong'; }
+    else if (!/^\d{6}$/.test(d.code)) Wn(S2, row, 'Kode Barang Jasa', 'Biasanya 6 digit angka dan sesuai daftar referensi.');
+    d.name = txt(S2, row, 'name', 'Nama Barang/Jasa', v.name, true);
+    d.unit = txt(S2, row, 'unit', 'Nama Satuan Ukur', v.unit, true);
+    if (d.unit && !/^UM\.\d{4}$/.test(d.unit)) E(S2, row, 'Nama Satuan Ukur', 'Formatnya UM.xxxx sesuai referensi, contoh UM.0022.');
+    var nv = {};
+    NUMS.forEach(function (k) {
+      var o = v[k], lab = NUMLABEL[k];
+      if (o.e) { E(S2, row, lab, (k === 'disc' || k === 'srate' || k === 'stlg') ? 'Wajib diisi, isi 0 jika tidak ada.' : 'Wajib diisi.'); return; }
+      if (o.err) { E(S2, row, lab, 'Berisi nilai error Excel.'); return; }
+      var s = o.isNum ? String(o.num) : o.s;
+      if (o.isDate || /e/i.test(s) || !/^-?\d+(\.\d+)?$/.test(s)) { E(S2, row, lab, 'Bukan angka yang valid. Pakai titik sebagai desimal dan tanpa pemisah ribuan.'); return; }
+      var rs = rnd2(s); d[k] = rs; nv[k] = parseFloat(rs);
+    });
+    /* peringatan hitungan */
+    var f = key && fk[key];
+    if (f) {
+      var near = function (a, b2) { return Math.abs(a - b2) <= 0.0201; };
+      if (NUMS.every(function (k) { return nv[k] !== undefined; })) {
+        if (Math.abs(nv.price * nv.qty - nv.disc - nv.dpp) > 0.0201 + 0.005 * Math.abs(nv.qty)) Wn(S2, row, 'DPP', 'DPP (' + d.dpp + ') tidak sama dengan Harga x Jumlah - Diskon (' + (Math.round((nv.price * nv.qty - nv.disc) * 100) / 100) + ').');
+        if (f.trx === '04' && nv.vrate === 12 && !near(nv.dpp * 11 / 12, nv.dppl)) Wn(S2, row, 'DPP Nilai Lain', 'Untuk kode 04 tarif 12%, biasanya 11/12 x DPP (' + (Math.round(nv.dpp * 11 / 12 * 100) / 100) + ').');
+        if (['01', '04', '09'].indexOf(f.trx) >= 0 && !near(nv.vrate * nv.dppl / 100, nv.vat)) Wn(S2, row, 'PPN', 'PPN (' + d.vat + ') tidak sama dengan Tarif x DPP Nilai Lain (' + (Math.round(nv.vrate * nv.dppl) / 100) + ').');
+      }
+      if (nv.vrate !== undefined && [0, 11, 12].indexOf(nv.vrate) < 0) Wn(S2, row, 'Tarif PPN', 'Tarif ' + d.vrate + ' tidak lazim. Pastikan sesuai tarif yang berlaku.');
+      f.items.push(d);
+    }
+  });
+  F.forEach(function (it) { if (it.f.baris && fk[it.f.baris] === it.f && !it.f.items.length) E('Faktur', it.row, 'Baris', 'Faktur ini belum punya barang di sheet DetailFaktur.'); });
+  res.nf = F.length; res.ni = ni;
+  if (issues.some(function (i) { return i.l === 'e'; })) return res;
+  /* ---- bangun XML ---- */
+  var X = function (s) { return String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+  var T = function (n, val, ind) { return ind + (val === '' || val == null ? '<' + n + '/>' : '<' + n + '>' + X(val) + '</' + n + '>'); };
+  var L = ['<?xml version="1.0" encoding="utf-8"?>', '<TaxInvoiceBulk xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">', T('TIN', tin, '  '), '  <ListOfTaxInvoice>'];
+  F.forEach(function (it) {
+    var f = it.f, p = '      ';
+    L.push('    <TaxInvoice>');
+    [['TaxInvoiceDate', f.tgl], ['TaxInvoiceOpt', f.jenis], ['TrxCode', f.trx], ['AddInfo', f.addinfo], ['CustomDoc', f.customdoc], ['CustomDocMonthYear', f.period], ['RefDesc', f.ref], ['FacilityStamp', f.cap], ['SellerIDTKU', f.tkuj], ['BuyerTin', f.btin], ['BuyerDocument', f.bdoc], ['BuyerCountry', f.bcountry], ['BuyerDocumentNumber', f.bdocno], ['BuyerName', f.bname], ['BuyerAdress', f.baddr], ['BuyerEmail', f.bemail], ['BuyerIDTKU', f.btku]].forEach(function (x) { L.push(T(x[0], x[1], p)); });
+    L.push('      <ListOfGoodService>');
+    f.items.forEach(function (d) {
+      L.push('        <GoodService>');
+      [['Opt', d.opt], ['Code', d.code], ['Name', d.name], ['Unit', d.unit], ['Price', d.price], ['Qty', d.qty], ['TotalDiscount', d.disc], ['TaxBase', d.dpp], ['OtherTaxBase', d.dppl], ['VATRate', d.vrate], ['VAT', d.vat], ['STLGRate', d.srate], ['STLG', d.stlg]].forEach(function (x) { L.push(T(x[0], x[1], '          ')); });
+      L.push('        </GoodService>');
+    });
+    L.push('      </ListOfGoodService>', '    </TaxInvoice>');
+  });
+  L.push('  </ListOfTaxInvoice>', '</TaxInvoiceBulk>');
+  res.xml = L.join('\r\n');
+  return res;
+}
+window.cxRun = run;
+
+/* ---------- tampilan ---------- */
+var $ = function (id) { return document.getElementById(id); };
+var cur = null, curName = 'faktur';
+function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
+function show(r, name) {
+  cur = r; var ne = 0, nw = 0, chips = $('chips'), out = $('out');
+  r.issues.forEach(function (i) { if (i.l === 'e') ne++; else nw++; });
+  chips.textContent = ''; out.textContent = '';
+  chips.appendChild(el('span', 'chip', name));
+  if (r.nf) chips.appendChild(el('span', 'chip', r.nf + ' faktur, ' + r.ni + ' barang'));
+  chips.appendChild(el('span', 'chip ' + (ne ? 'bad' : 'ok'), ne + ' wajib diperbaiki'));
+  chips.appendChild(el('span', 'chip ' + (nw ? 'wn' : 'ok'), nw + ' peringatan'));
+  out.appendChild(el('p', 'msg ' + (ne ? 'bad' : 'ok'), ne ? 'XML belum bisa dibuat. Perbaiki dulu masalah yang wajib di Excel (daftar di bawah), lalu upload ulang.' : 'Tidak ada masalah yang wajib diperbaiki. XML siap diunduh.' + (nw ? ' Periksa peringatan di bawah sebelum import.' : '')));
+  if (r.issues.length) {
+    var wrap = el('div', 'wrap'), tb = el('table'), hd = el('thead'), hr = el('tr');
+    ['Tingkat', 'Sheet', 'Baris Excel', 'Kolom', 'Keterangan'].forEach(function (h) { hr.appendChild(el('th', '', h)); });
+    hd.appendChild(hr); tb.appendChild(hd);
+    var gm = {}, merged = [];
+    r.issues.forEach(function (i) {
+      if (!i.g) { merged.push(i); return; }
+      if (!gm[i.g]) { gm[i.g] = {l: i.l, sh: i.sh, col: i.col, m: i.m, rows: []}; merged.push(gm[i.g]); }
+      gm[i.g].rows.push(i.row);
+    });
+    merged.forEach(function (i) { if (i.rows) { var n = i.rows.length; i.row = i.rows.slice(0, 12).join(', ') + (n > 12 ? ', dan ' + (n - 12) + ' baris lain' : '') + ' (' + n + ' baris)'; } });
+    var body = el('tbody'), list = merged.sort(function (a, b) { return a.l === b.l ? 0 : a.l === 'e' ? -1 : 1; });
+    list.slice(0, 300).forEach(function (i) {
+      var tr = el('tr'); tr.appendChild(el('td', i.l === 'e' ? 'e' : 'w', i.l === 'e' ? 'Wajib diperbaiki' : 'Peringatan'));
+      [i.sh, i.row, i.col, i.m].forEach(function (x) { tr.appendChild(el('td', '', x)); }); body.appendChild(tr);
+    });
+    tb.appendChild(body); wrap.appendChild(tb); out.appendChild(wrap);
+    if (list.length > 300) out.appendChild(el('p', 'note', 'Menampilkan 300 dari ' + list.length + ' catatan. Perbaiki yang teratas dulu lalu upload ulang.'));
+  }
+  $('dl').disabled = !r.xml; $('reset').disabled = false;
+  var pv = $('pv'); if (r.xml) { $('pvt').textContent = r.xml.split('\r\n').slice(0, 40).join('\n'); pv.hidden = false; } else pv.hidden = true;
+}
+function handle(file) {
+  if (!file) return;
+  var rd = new FileReader();
+  rd.onload = function (e) { curName = file.name.replace(/\.[^.]+$/, '') || 'faktur'; show(run(new Uint8Array(e.target.result)), file.name); };
+  rd.readAsArrayBuffer(file);
+}
+function download() {
+  if (!cur || !cur.xml) return;
+  var a = document.createElement('a'), u = URL.createObjectURL(new Blob(['\ufeff' + cur.xml], {type: 'application/xml;charset=utf-8'}));
+  a.href = u; a.download = curName + '.xml'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(u); }, 10000);
+  try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: 'converter-xml-download', title: 'Klik Download XML (converter)', event: true}); } catch (e) {}
+}
+var drop = $('drop'), inp = $('inp');
+drop.onclick = function () { inp.click(); };
+drop.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inp.click(); } };
+inp.onchange = function () { handle(inp.files[0]); inp.value = ''; };
+['dragenter', 'dragover'].forEach(function (t) { drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
+['dragleave', 'drop'].forEach(function (t) { drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
+drop.addEventListener('drop', function (e) { handle(e.dataTransfer.files[0]); });
+window.addEventListener('dragover', function (e) { e.preventDefault(); }); window.addEventListener('drop', function (e) { e.preventDefault(); });
+$('dl').onclick = download;
+$('reset').onclick = function () { cur = null; $('chips').textContent = ''; $('out').textContent = ''; $('dl').disabled = true; $('reset').disabled = true; $('pv').hidden = true; };
+</script>
+<script src="https://rhuziqfiqia.github.io/tools-pajak/menu.js" data-current="converter-xml" defer></script>
+</body>
+</html>

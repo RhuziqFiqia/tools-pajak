@@ -17,9 +17,9 @@
     {
       "id": "converter-xml",
       "nama": "Converter Excel ke XML",
-      "desc": "Ubah Excel template faktur (sheet Faktur dan DetailFaktur) menjadi XML siap import ke Coretax.",
-      "url": "",
-      "status": "dikembangkan"
+      "desc": "Ubah Excel template DJP (sheet Faktur dan DetailFaktur) menjadi XML faktur pajak keluaran siap import ke Coretax, dengan pengecekan sebelum XML dibuat.",
+      "url": "https://rhuziqfiqia.github.io/tools-pajak/converter-xml.html",
+      "status": "tersedia"
     },
     {
       "id": "renamer-bukti-potong",
