@@ -22,6 +22,13 @@
       "status": "tersedia"
     },
     {
+      "id": "pdf-downloader",
+      "nama": "Coretax Pdf Automatic Downloader",
+      "desc": "Ekstensi Chrome untuk mengunduh PDF faktur pajak keluaran dari Coretax secara massal, satu per satu, dengan nama file otomatis dan ulang otomatis kalau gagal.",
+      "url": "https://rhuziqfiqia.github.io/tools-pajak/ekstensi-coretax-pdf-downloader.html",
+      "status": "tersedia"
+    },
+    {
       "id": "renamer-bukti-potong",
       "nama": "PDF Renamer Bukti Potong",
       "desc": "Ganti nama PDF bukti potong secara massal sesuai data di dalamnya.",
